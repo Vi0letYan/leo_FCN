@@ -117,10 +117,40 @@ train_one_epoch：trian 一个 epoch 的流程
 
 ## 探究实验
 
+实验以 Mean Accuracy 作为核心指标
+
+
 ### pretrained 的作用
+
+baseline 训练结果（没有开启transforms、dynamic-background-weight、zero-init-residual）：
+![baseline](run/train/baseline_amp-True_dynamic_bg_weight-False_lr_backbone-0.1_lr_head-0.1_num_classes-21_transforms-False_zero_init_residual-False_exp/metrics_curve.png)
+
+pretrained 训练结果（没有开启transforms、dynamic-background-weight、zero-init-residual）：
+![pretrained](run/train/pretrained_dynamic_bg_weight-False_lr_backbone-0.1_lr_head-0.1_num_classes-21_transforms-False_zero_init_residual-False_exp/metrics_curve.png)
+
+大型网络从 0 开始训练的可能性几乎为 0
+
+只是做一个简单的 21 分类语义分割任务在没有预训练模型的情况下需要漫长的时间进行收敛，并且效果非常一般
+
+而增加预训练权重即使使用完全相同的超参数配置（与 baseline 保持相同的超高学习率0.1也快速收敛）
+MP 指标快速达到了 0.6 以上
 
 
 ### transform 的作用
+
+baseline + transforms 训练结果：
+![baselien](run/train/baseline_amp-True_dynamic_bg_weight-False_lr_backbone-0.1_lr_head-0.1_num_classes-21_transforms-True_zero_init_residual-False_exp/metrics_curve.png)
+
+pretrained + transforms 训练结果：
+![pretrianed](run/train/pretrained_dynamic_bg_weight-False_lr_backbone-0.1_lr_head-0.1_num_classes-21_transforms-True_zero_init_residual-False_exp/metrics_curve.png)
+
+transforms 这种数据增强（随机旋转变换切割图像）的操作，实际效果都不是很好，不论是否使用了预训练权重，增加了 transforms 操作后训练效果都有所下降
+
+pretrained + transforms 100 epochs 训练结果：
+![pretrianed](run/train/pretrained_dynamic_bg_weight-False_lr_backbone-0.1_lr_head-0.1_num_classes-21_transforms-True_zero_init_residual-False_exp1/metrics_curve.png)
+
+transforms 引入了更多的特征，所以推测可能是增加了学习时间但是性能上限增加了，所以增加更多的 epochs；
+奇怪的是增加了双倍的 epochs 数但是总性能却没有提升甚至下降了，看起来像是提前知道了性能上限然后放慢了学习速度。需要补充更多的 epochs 实验以进行观察
 
 
 ### amp 的作用
@@ -129,13 +159,23 @@ train_one_epoch：trian 一个 epoch 的流程
 开启 amp 后显存仅占用 12.9G
 
 
+### dynamic_bg_weight 的作用
+
+这是我增加的一个 动态背景权重 的动态 loss
+
+如果图像中的背景占比很大，那么会出现模型只学习背景的局部最优状态。比如整个数据集的平均背景类别占据了 0.5
+
+计算 loss 时，根据一组 batch 内所有 imgs 的背景 ratio，以 1 - ratio 作为背景的 loss 权重，这样背景比重越大的 batch 其权重越小，避免只学习到背景
+
+
+### zero_init_residual 的作用
+
+
 ### bottleneck 中密集 BN 层的作用
+
 
 
 ### 空洞卷积的作用
 
 
 ### bias 的作用
-
-
-### zero_init_residual 的作用
